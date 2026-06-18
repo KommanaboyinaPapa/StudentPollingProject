@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Polling System</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body { background:#f4f6f9; }
+
+        .poll-card{
+            max-width:700px;
+            margin:auto;
+            margin-top:40px;
+            border-radius:20px;
+            box-shadow:0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .vote-btn{
+            width:150px;
+            height:60px;
+            font-size:22px;
+            font-weight:bold;
+        }
+
+        #pollChart{
+            max-width:300px;
+            max-height:300px;
+            margin:auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <div class="card poll-card p-4">
+
+        <h1 class="text-center mb-4">Student Polling System</h1>
+
+        <div class="alert alert-primary text-center">
+            <h4>Question:</h4>
+            <h5>Do you understand Java?</h5>
+        </div>
+
+        <input type="text"
+               id="studentName"
+               class="form-control mb-3"
+               placeholder="Enter Student Name">
+
+        <div class="text-center mb-4">
+            <button class="btn btn-success vote-btn me-3" onclick="voteYes()">YES</button>
+            <button class="btn btn-danger vote-btn" onclick="voteNo()">NO</button>
+        </div>
+
+        <div id="message" class="text-center fw-bold mb-3"></div>
+
+        <hr>
+
+        <h4 class="text-center mb-4">Live Poll Results</h4>
+
+        <p><strong>YES Votes:</strong> <span id="yesVotes">0</span></p>
+        <div class="progress mb-4" style="height:30px;">
+            <div id="yesBar" class="progress-bar bg-success" style="width:0%">0%</div>
+        </div>
+
+        <p><strong>NO Votes:</strong> <span id="noVotes">0</span></p>
+        <div class="progress mb-4" style="height:30px;">
+            <div id="noBar" class="progress-bar bg-danger" style="width:0%">0%</div>
+        </div>
+
+        <div class="text-center">
+            <h5>Total Votes: <span id="totalVotes">0</span></h5>
+        </div>
+
+        <div class="mt-4 text-center">
+            <canvas id="pollChart"></canvas>
+        </div>
+
+    </div>
+</div>
+
+<script>
+let chart = null;
+
+function voteYes() {
+    submitVote("YES");
+}
+
+function voteNo() {
+    submitVote("NO");
+}
+
+function submitVote(answer) {
+    const name = document.getElementById("studentName").value.trim();
+    const message = document.getElementById("message");
+
+    if (name === "") {
+        message.innerHTML = "Please enter student name";
+        message.className = "text-center fw-bold mb-3 text-danger";
+        return;
+    }
+
+    fetch("http://localhost:8080/vote", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify({
+            pollId:1,
+            studentName:name,
+            answer:answer
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error("Already voted");
+        }
+        return response.text();
+    })
+    .then(() => {
+        message.innerHTML = "Vote submitted successfully!";
+        message.className = "text-center fw-bold mb-3 text-success";
+        loadResults();
+    })
+    .catch(() => {
+        message.innerHTML = "You have already voted for this poll!";
+        message.className = "text-center fw-bold mb-3 text-danger";
+    });
+}
+
+function loadResults() {
+    fetch("http://localhost:8080/vote/results/1")
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById("yesVotes").innerText = data.yesVotes;
+        document.getElementById("noVotes").innerText = data.noVotes;
+        document.getElementById("totalVotes").innerText = data.totalVotes;
+
+        document.getElementById("yesBar").style.width = data.yesPercentage + "%";
+        document.getElementById("yesBar").innerText = data.yesPercentage + "%";
+
+        document.getElementById("noBar").style.width = data.noPercentage + "%";
+        document.getElementById("noBar").innerText = data.noPercentage + "%";
+
+        updateChart(data.yesVotes, data.noVotes);
+    });
+}
+
+function updateChart(yesVotes, noVotes) {
+    const ctx = document.getElementById("pollChart");
+
+    if (chart) {
+        chart.destroy();
+    }
+
+    chart = new Chart(ctx, {
+        type: "pie",
+        data: {
+            labels: ["YES", "NO"],
+            datasets: [{
+                data: [yesVotes, noVotes],
+                backgroundColor: ["#198754", "#dc3545"]
+            }]
+        },
+        options: {
+            responsive: true
+        }
+    });
+}
+
+loadResults();
+setInterval(loadResults, 3000);
+</script>
+
+</body>
+</html>
