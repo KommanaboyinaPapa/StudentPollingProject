@@ -1,17 +1,30 @@
-FROM eclipse-temurin:17-jdk AS build
+# Use Maven image to build the application
+FROM maven:3.9.11-eclipse-temurin-21 AS build
 
+# Set working directory
 WORKDIR /app
 
-COPY . .
+# Copy pom.xml and download dependencies
+COPY pom.xml .
+RUN mvn dependency:go-offline -B
 
-RUN ./mvnw clean package -DskipTests
+# Copy source code
+COPY src ./src
 
-FROM eclipse-temurin:17-jdk
+# Build the application (skip tests for faster build)
+RUN mvn clean package -DskipTests
 
+# Use JDK image to run the application
+FROM eclipse-temurin:21-jre
+
+# Set working directory
 WORKDIR /app
 
+# Copy the jar file from build stage
 COPY --from=build /app/target/*.jar app.jar
 
+# Expose port 8080
 EXPOSE 8080
 
-ENTRYPOINT ["java","-jar","app.jar"]
+# Run the application
+ENTRYPOINT ["java", "-jar", "app.jar"]
